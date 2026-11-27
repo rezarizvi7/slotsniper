@@ -5,6 +5,17 @@ and the second a slot opens it texts you on Telegram or Discord, and can even bo
 
 ![slotsniper dashboard](docs/dashboard.png)
 
+## ▶ Try it in your browser
+
+**Live demo:** https://claude.ai/artifact/NtAzgDUTaCNTqoNo7qjuPe
+
+No install needed. Click **Start watching** and slotsniper watches a pretend laundry portal.
+When a washer frees up, it shows up as an alert and (in practice mode) says what it *would* have clicked.
+Click **Free one up now** to make a machine open right away, or untick practice mode in **Settings**
+to see it really reserve one. The demo is the real dashboard page (`slotsniper/web/index.html`)
+with an in-browser stand-in for the server and portal (`demo/demo.js`, built by `demo/build.py`).
+To watch your real school site, follow the steps below.
+
 ---
 
 ## Getting started (no coding needed)
@@ -165,6 +176,7 @@ slotsniper/
   state.py      per-target open/booked memory (JSON)
   config.py     pydantic schema for config.yaml
 mock_portal/server.py   a deliberately annoying fake portal for offline testing
+demo/                   browser-only live demo (python demo/build.py → demo/index.html)
 ```
 
 MIT licensed.
