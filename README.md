@@ -10,12 +10,14 @@ Telegram or Discord. On booking pages it can even grab the slot for you.
 
 **Live demo:** https://claude.ai/artifact/NtAzgDUTaCNTqoNo7qjuPe
 
-No install needed. Click **Start watching** and slotsniper watches a pretend laundry portal.
-When a washer frees up, it shows up as an alert and (in practice mode) says what it *would* have clicked.
-Click **Free one up now** to make a machine open right away, or untick practice mode in **Settings**
-to see it really reserve one. The demo is the real dashboard page (`slotsniper/web/index.html`)
-with an in-browser stand-in for the server and portal (`demo/demo.js`, built by `demo/build.py`).
-To watch your real school site, follow the steps below.
+No install needed. slotsniper is already watching two pretend websites when you open it:
+- Click **Put tickets on sale** and an alert appears within a few seconds.
+- Edit either practice page yourself, or click **Watch this page** to add it with **Watch a link**.
+- Washers free up by themselves. In practice mode, each alert says what it *would* have clicked.
+  Untick practice mode in **Settings** to see it reserve a pretend washer.
+
+The demo can't open real websites, log in or show screenshots, and it checks faster than the real app.
+To watch real links, follow the steps below.
 
 ---
 
@@ -94,6 +96,9 @@ slotsniper also comes with a pretend laundry website that shows automatic bookin
 3. Set **Check every** to **30 seconds or more**. Checking faster can get you blocked and isn't fair to the school's servers.
 4. Optional: fill in **Only these slots** with words to match, such as `washer` or `mon|wed`.
 5. Choose **Just alert me** or **Book it for me**. Leave **Practice mode** ticked until you've seen it pick the right slot.
+   **Most booking tries** limits real clicks in total. Every click counts, even if the site doesn't confirm it,
+   so slotsniper can't keep booking by mistake. To allow more later, raise the number. If an alert says the site
+   didn't clearly confirm it, check the site yourself. Slots that are already open when you first start count as new.
 6. Click **Save**.
 7. If the site needs you to sign in, click **Log in**. A browser window opens. Sign in like normal
    (school login, Duo, etc.), then click **I'm logged in** on the dashboard.
@@ -169,7 +174,8 @@ Page watches (`watch.kind`: `appears`, `gone`, `change`) go through `pagewatch.p
 | Session expiry | URL/text heuristics, one alert, and a dashboard "Log in" prompt |
 | Flaky network / 500s | Exponential backoff (up to 16×), with an alert after 3 failures in a row |
 | Alert spam | Alerts fire on *transitions* (closed→open), with one-shot warnings |
-| Accidental bookings | `dry_run` practice mode, a `max_bookings` cap, and a dashboard that binds to localhost with same-origin POSTs only |
+| False confirmations | Only a new confirmation message outside the slot list counts, seen twice in a row. Rejections like "already booked" don't |
+| Accidental bookings | `dry_run` practice mode, a `max_bookings` cap on real clicks (saved to disk before each click), and a dashboard that binds to localhost with same-origin POSTs only |
 
 ### Command line
 ```bash
@@ -209,7 +215,8 @@ slotsniper/
   state.py      per-target open/booked memory (JSON)
   config.py     pydantic schema for config.yaml
 mock_portal/server.py   a deliberately annoying fake portal for offline testing
-demo/                   browser-only live demo (python demo/build.py → demo/index.html)
+demo/                   browser-only live demo: the real dashboard page plus demo.js, a stand-in for the server
+                        (python demo/build.py → demo/index.html, then publish that file to the demo link)
 ```
 
 MIT licensed.

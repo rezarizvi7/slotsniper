@@ -16,15 +16,23 @@
     --radius: 12px;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #0e1013; --panel: #161a1f; --panel-2: #1d2228; --border: #2a3038;
       --text: #e8ebef; --muted: #a0a8b4; --faint: #737c88;
       --accent: #22c55e; --accent-ink: #052e12; --accent-soft: #0f2e1a; --accent-text: #4ade80;
       --warn: #fbbf24; --warn-soft: #332508; --danger: #f87171; --danger-soft: #3a1414;
       --info: #60a5fa; --info-soft: #132440; --taken: #22272e; --taken-text: #8a929e;
-      --shadow: none;
+      --shadow: none; color-scheme: dark;
     }
   }
+  :root[data-theme="dark"] {
+      --bg: #0e1013; --panel: #161a1f; --panel-2: #1d2228; --border: #2a3038;
+      --text: #e8ebef; --muted: #a0a8b4; --faint: #737c88;
+      --accent: #22c55e; --accent-ink: #052e12; --accent-soft: #0f2e1a; --accent-text: #4ade80;
+      --warn: #fbbf24; --warn-soft: #332508; --danger: #f87171; --danger-soft: #3a1414;
+      --info: #60a5fa; --info-soft: #132440; --taken: #22272e; --taken-text: #8a929e;
+      --shadow: none; color-scheme: dark;
+    }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -105,6 +113,25 @@
   .feed time { display: block; color: var(--faint); font-size: 11px; margin-bottom: 2px; }
   @media (max-width: 900px) { .feed { position: static; max-height: 420px; } }
 
+  .add { padding: 18px; }
+  .add h2 { font-size: 16px; margin: 0 0 2px; }
+  .add > p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .add-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .add-grid .wide { grid-column: 1 / -1; }
+  .add-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  @media (max-width: 560px) { .add-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .result { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--taken); font-weight: 600;
+    overflow-wrap: anywhere; }
+  .result.met { background: var(--accent-soft); color: var(--accent-text); }
+  .result small { display: block; font-weight: 400; color: var(--muted); margin-bottom: 2px; overflow-wrap: anywhere; }
+  .log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); max-height: 150px;
+    overflow-y: auto; }
+  .log li { display: flex; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
+  .log time { color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .log .hit { color: var(--accent-text); font-weight: 600; }
+  [hidden] { display: none !important; }
+
   dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text);
     padding: 0; width: min(460px, calc(100vw - 32px)); }
   dialog::backdrop { background: rgba(0, 0, 0, .45); }
@@ -112,7 +139,7 @@
   dialog h3 { margin: 0; font-size: 16px; }
   label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; }
   label.field small { color: var(--muted); font-weight: 400; }
-  input[type=text], input[type=number], input[type=url] { padding: 8px 10px; border: 1px solid var(--border);
+  input[type=text], input[type=number], input[type=url], select { padding: 8px 10px; border: 1px solid var(--border);
     border-radius: 8px; background: var(--bg); width: 100%; }
   .radios { display: flex; gap: 8px; }
   .radios label { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; cursor: pointer; font-size: 13px; }
@@ -123,7 +150,9 @@
 
   .demo-bar { background: var(--info-soft); color: var(--info); padding: 9px 24px; font-size: 13px; text-align: center; }
   .demo-bar a { font-weight: 600; }
-  .btn.login { display: none; }
+  /* Not in the demo: logins, the check speed (always fast here), and opening pretend links. */
+  .btn.login, .field:has([name=every]) { display: none; }
+  .url { pointer-events: none; }
   .portal { padding: 18px; }
   .portal h2 { font-size: 15px; margin: 0 0 2px; }
   .portal p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
@@ -134,36 +163,81 @@
   .portal li.free span { color: var(--accent-text); font-weight: 600; }
   .portal li.mine span { color: var(--info); font-weight: 600; }
   .portal li .btn { padding: 4px 10px; font-size: 12.5px; }
+  .portal .actions { margin-bottom: 12px; }
+  #practice-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+  .practice-page { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .practice-page label { font-weight: 600; }
+  .practice-page code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .practice-page textarea { font: inherit; color: inherit; width: 100%; padding: 8px 10px; resize: vertical;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+  .practice-page .actions { margin: 4px 0 0; }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
     <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="16" r="3.5" fill="var(--accent)"/><path d="M16 1v6M16 25v6M1 16h6M25 16h6" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/></svg>
-    <div><h1>slotsniper</h1><p>Watches portals and grabs a slot the second it opens</p></div>
+    <div><h1>slotsniper</h1><p>Watches any page and tells you the moment something happens</p></div>
   </div>
   <div class="chips">
     <span id="chips"></span>
     <button class="btn" id="test-alert">Send test alert</button>
   </div>
 </header>
-<div class="demo-bar">Live demo: this runs in your browser against a pretend laundry portal (below).
-Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get slotsniper on GitHub</a> to watch your real school site.</div>
+<div class="demo-bar">Live demo: this is the real dashboard, watching pretend websites in your browser. Nothing real gets booked.
+It checks every few seconds, faster than the real app. <a href="https://github.com/rezarizvi7/slotsniper" target="_blank" rel="noopener">Get slotsniper on GitHub</a> to watch real links.</div>
 
 <main>
   <div class="stack">
+    <form class="panel add" id="add-form">
+      <h2>Watch a link</h2>
+      <p>Paste any page: a product, tickets, an event, a class, a booking page.</p>
+      <div class="add-grid">
+        <label class="field wide">Link
+          <input type="text" name="link" inputmode="url" placeholder="https://classes.example.edu/cs-101" autocomplete="off" required></label>
+        <label class="field">Tell me when
+          <select name="watch">
+          <option value="change">Anything on the page changes</option>
+          <option value="appears">These words show up</option>
+          <option value="gone">These words go away</option>
+          <option value="slots">A slot opens (booking pages)</option>
+          </select></label>
+        <label class="field">Check every
+          <select name="every">
+            <option value="30">30 seconds</option>
+            <option value="60" selected>1 minute</option>
+            <option value="300">5 minutes</option>
+            <option value="900">15 minutes</option>
+            <option value="3600">1 hour</option>
+          </select></label>
+        <label class="field wide" id="add-words" hidden>Words to look for
+          <input type="text" name="words" placeholder="Sold out" autocomplete="off"></label>
+        <label class="field wide">Name (optional)
+          <input type="text" name="label" placeholder="Concert tickets" maxlength="60" autocomplete="off"></label>
+      </div>
+      <div class="add-foot">
+        <button class="btn primary" id="add-button">Start watching</button>
+        <span class="form-error" id="add-error" role="alert"></span>
+      </div>
+    </form>
+    <section class="panel portal">
+      <h2>Try it: change a page</h2>
+      <p>slotsniper is already watching the concert page. Click <b>Put tickets on sale</b> or edit the text, and an
+         alert appears within a few seconds. Click <b>Watch this page</b> to fill in the form above with another link.</p>
+      <div id="practice-pages"></div>
+    </section>
     <section class="stack" id="targets"><div class="panel card empty">Loading…</div></section>
     <section class="panel portal">
-      <h2>Pretend portal · WashLife West Hall</h2>
-      <p>This is the site slotsniper is watching. Machines free up every few seconds.
-         Click <b>Reserve</b> to race the bot, or <button class="btn" id="free-one" style="padding:2px 8px;font-size:12px">Free one up now</button></p>
+      <h2>Pretend booking site · WashLife West Hall</h2>
+      <p>slotsniper is watching the washers. Machines free up every few seconds. Click <b>Reserve</b> to beat slotsniper to one.</p>
+      <div class="actions"><button class="btn" id="free-one">Free one up now</button><button class="btn" id="use-laundry">Watch this page</button></div>
       <ul id="portal-list"></ul>
     </section>
   </div>
   <aside class="panel feed">
     <h3>Alerts <span class="chip" id="alert-count">0</span></h3>
     <ol id="alerts"></ol>
-    <div class="empty" id="alerts-empty">No alerts yet. When a slot opens, it shows up here and on your phone.</div>
+    <div class="empty" id="alerts-empty">No alerts yet. They show up here, and on your phone once Telegram or Discord is set up.</div>
   </aside>
 </main>
 
@@ -171,18 +245,26 @@ Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get
   <form method="dialog" id="settings-form">
     <h3 id="settings-title">Settings</h3>
     <label class="field">Page to watch <input type="url" name="url" required></label>
-    <label class="field">Check every (seconds) <small>Keep this at 30+ on real school sites, so you don't overload them.</small>
+    <label class="field page-only">Tell me when
+      <select name="watch">
+          <option value="change">Anything on the page changes</option>
+          <option value="appears">These words show up</option>
+          <option value="gone">These words go away</option>
+      </select></label>
+    <label class="field page-only" id="edit-words">Words to look for <input type="text" name="words"></label>
+    <label class="field">Check every (seconds) <small>Keep this at 30+ on real sites, so you don't overload them.</small>
       <input type="number" name="every_seconds" min="1" step="1" required></label>
-    <label class="field">Only these slots (optional) <small>Text to match, e.g. <code>washer</code> or <code>mon|wed</code>. Blank means all.</small>
+    <label class="field slots-only">Only these slots (optional) <small>Text to match, e.g. <code>washer</code> or <code>mon|wed</code>. Blank means all.</small>
       <input type="text" name="label_matches" placeholder="(?i)washer"></label>
-    <div class="field" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">When a slot opens
+    <div class="field slots-only" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">When a slot opens
       <div class="radios">
         <label><input type="radio" name="on_open" value="notify"> Just alert me</label>
         <label><input type="radio" name="on_open" value="book"> Book it for me</label>
       </div>
     </div>
-    <label class="check"><input type="checkbox" name="dry_run"> Practice mode (pretend to book, don't really click)</label>
-    <label class="field">Most bookings to make <input type="number" name="max_bookings" min="1" step="1"></label>
+    <label class="check slots-only"><input type="checkbox" name="dry_run"> Practice mode (pretend to book, don't really click)</label>
+    <label class="field slots-only">Most booking tries <small>Every real click counts, even if the site doesn't confirm it.</small>
+      <input type="number" name="max_bookings" min="1" step="1"></label>
     <div class="banner warn" id="live-warning" hidden>Live mode will really reserve slots for you.</div>
     <div class="form-error" id="form-error"></div>
     <div class="dialog-actions">
@@ -196,19 +278,29 @@ Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get
 // Live-demo backend: answers the dashboard's /api/* calls inside the browser, so the real
 // dashboard page (slotsniper/web/index.html) runs with no server. It mirrors:
 //   mock_portal/server.py  -> the pretend laundry portal (machines flip between "In use" and "Available")
-//   slotsniper/watcher.py  -> poll loop: extract -> diff (alert on closed->open only) -> notify / book
-//   slotsniper/book.py     -> practice mode vs. a real "Reserve" click with a confirmation check
+//   slotsniper/pagewatch.py -> alerts when words show up, words go away, or the page changes
+//   slotsniper/watcher.py  -> poll loop: read -> compare with last time -> notify / book
+//   slotsniper/book.py     -> practice mode vs. a real "Reserve" click, which counts as a try
+//   slotsniper/dashboard.py -> adding, editing and removing links
+// A web page can't open other websites, so it watches practice pages that visitors can edit.
+// The practice pages never half-load, so there's no second read to confirm a change.
 // demo/build.py inlines this file into demo/index.html.
 (() => {
+  const now = () => Date.now() / 1000;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
   // ---------------- pretend portal (mock_portal/server.py) ----------------
+  const LAUNDRY = "https://washlife.example.edu/west-hall";
   const MACHINES = {};
   for (const [kind, n] of [["Washer", 4], ["Dryer", 3]])
     for (let i = 1; i <= n; i++) MACHINES[`${kind} ${i}`] = "In use · 30 min left";
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  function flip() {
+  function freeOne() {
     const busy = Object.keys(MACHINES).filter((k) => MACHINES[k].startsWith("In use"));
-    const free = Object.keys(MACHINES).filter((k) => MACHINES[k] === "Available");
     if (busy.length) MACHINES[pick(busy)] = "Available";
+  }
+  function flip() {
+    const free = Object.keys(MACHINES).filter((k) => MACHINES[k] === "Available");
+    freeOne();
     if (free.length && Math.random() < 0.5) MACHINES[pick(free)] = `In use · ${5 + Math.floor(Math.random() * 51)} min left`;
     renderPortal();
   }
@@ -220,56 +312,177 @@ Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get
     return true;
   }
 
-  // ---------------- watcher (slotsniper/watcher.py) ----------------
-  const now = () => Date.now() / 1000;
-  const alerts = [];
-  const notify = (text) => alerts.push({ time: now(), text });
-  const T = {
-    name: "laundry-west",
-    url: "https://washlife.example.edu/west-hall",
-    running: false, startedAt: 0, lastPoll: null, timer: null,
-    slots: [], open: {}, booked: [],
-    settings: { every_seconds: 3, label_matches: "(?i)washer", action: "book", dry_run: true, max_bookings: 1 },
-  };
-  const rx = (s) => s.startsWith("(?i)") ? new RegExp(s.slice(4), "i") : new RegExp(s);
+  // ---------------- practice pages visitors can edit ----------------
+  const PAGES = [
+    { id: "tickets", title: "Concert tickets", url: "https://tickets.example.com/spring-fest",
+      text: "Spring Fest\nSaturday, 7 PM · Main Quad\nStudent ticket: $15\nSold out",
+      flip: ["Sold out", "Buy tickets"], buttons: ["Put tickets on sale", "Sell out again"],
+      watch: "gone", words: "Sold out" },
+    { id: "class", title: "Class page", url: "https://classes.example.edu/cs-101",
+      text: "CS 101 · Intro to Programming\nSection 02 · Tue/Thu 10:00 AM\nClass full\nWaitlist: 12 students",
+      flip: ["Class full", "Seats open"], buttons: ["Open some seats", "Fill the class"],
+      watch: "appears", words: "Seats open" },
+  ];
+  const sameUrl = (a, b) => a.replace(/\/+$/, "").toLowerCase() === b.replace(/\/+$/, "").toLowerCase();
+  const pageAt = (url) => PAGES.find((p) => sameUrl(p.url, url));
+  function textAt(url) {
+    const page = pageAt(url);
+    return page ? page.text : Object.entries(MACHINES).map(([name, st]) => `${name}\n${name}: ${st}`).join("\n");
+  }
 
-  function poll() {
-    const s = T.settings;
+  // ---------------- page watches (slotsniper/pagewatch.py) ----------------
+  function contains(text, phrase) {
+    const words = phrase.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${words}(?![\\p{L}\\p{N}_])`, "iu").test(text);
+  }
+  function evaluate(w, text, mem) {
+    if (w.kind === "change") {
+      const lines = [...new Set(text.split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean))];
+      const before = mem.lines;
+      if (!before) { mem.lines = lines; return { met: false, detail: "Saved how the page looks now. Waiting for it to change." }; }
+      const added = lines.filter((l) => !before.includes(l)), removed = before.filter((l) => !lines.includes(l));
+      if (!added.length && !removed.length) return { met: false, detail: "No change" };
+      mem.lines = lines;
+      const diff = [...added.slice(0, 5).map((l) => `+ ${l.slice(0, 140)}`), ...removed.slice(0, 5).map((l) => `- ${l.slice(0, 140)}`)];
+      return { met: true, detail: "The page changed", alert: `The page changed:\n${diff.join("\n")}` };
+    }
+    const here = contains(text, w.text);
+    let met = here, detail = here ? `“${w.text}” is on the page` : `“${w.text}” isn't on the page yet`;
+    if (w.kind === "gone") {
+      mem.seen = mem.seen || here;                                             // a typo must never look like a hit
+      met = mem.seen && !here;
+      detail = here ? `“${w.text}” is still on the page` : met ? `“${w.text}” is gone from the page`
+        : `“${w.text}” hasn't been on the page yet. Check the spelling.`;
+    }
+    const alert = met && !mem.met ? detail : null;
+    mem.met = met;
+    return { met, detail, alert };
+  }
+
+  // ---------------- watcher (slotsniper/watcher.py) ----------------
+  const EVERY = 3;  // the real app waits 30 seconds or more between checks of links you add
+  const alerts = [];
+  const notify = (text) => { alerts.push({ time: now(), text }); if (alerts.length > 200) alerts.shift(); };
+  const rx = (s) => s.startsWith("(?i)") ? new RegExp(s.slice(4), "i") : new RegExp(s);
+  const targets = [];
+  function makeTarget(name, title, url, watch, settings = {}) {
+    const t = {
+      name, title, url, watch, running: false, timer: null, nextPoll: null, lastPoll: null, error: null,
+      result: null, activity: [], slots: [], mem: {}, open: {}, booked: [], attempts: [],
+      settings: { every_seconds: EVERY, label_matches: "", action: "notify", dry_run: true, max_bookings: 1, ...settings },
+    };
+    targets.push(t);
+    return t;
+  }
+  const note = (t, text, hit = false) => {
+    t.activity.push({ time: now(), text, hit });
+    if (t.activity.length > 30) t.activity.shift();
+  };
+
+  function pollSlots(t) {
+    const s = t.settings;
+    if (!sameUrl(t.url, LAUNDRY)) {
+      t.error = "no list of slots found on this page. If it is not a booking page, remove it and watch it for words or changes instead";
+      note(t, `Check failed: ${t.error}`);
+      return;
+    }
     let slots = Object.entries(MACHINES).map(([name, status]) => ({
       id: name, label: name, status: `${name} ${status} Reserve`, available: status === "Available", source: "dom",
     }));
     if (s.label_matches) slots = slots.filter((x) => rx(s.label_matches).test(x.label));
-    const fresh = slots.filter((x) => x.available && !T.open[x.id]);          // State.newly_open
-    T.open = Object.fromEntries(slots.map((x) => [x.id, x.available]));
-    T.slots = slots; T.lastPoll = now();
+    const fresh = slots.filter((x) => x.available && !t.open[x.id]);           // State.newly_open
+    t.open = Object.fromEntries(slots.map((x) => [x.id, x.available]));
+    t.slots = slots; t.lastPoll = now();
+    const open = slots.filter((x) => x.available).length;
+    note(t, `${slots.length} found, ${open} open${fresh.length ? `, ${fresh.length} just opened` : ""}`, fresh.length > 0);
     for (const slot of fresh) {                                                // TargetWatcher.on_open
-      const msg = `[${T.name}] ✅ ${slot.label} just opened (${slot.status})\n${T.url}`;
-      if (s.action !== "book" || T.booked.length >= s.max_bookings) { notify(msg); continue; }
+      const msg = `[${t.title}] ✅ ${slot.label} just opened (${slot.status})\n${t.url}`;
+      if (s.action !== "book" || t.attempts.length >= s.max_bookings) { notify(msg); continue; }
       let detail;
       if (s.dry_run) detail = `Practice mode: would have clicked “Reserve” for ${slot.label}`;
-      else if (reserve(slot.label, "bot")) { T.booked.push(slot.id); detail = "Booked! The site confirmed it."; }
-      else detail = "book control is disabled (someone beat us to it?)";
+      else {
+        t.attempts.push(slot.id);                                              // counted before the click
+        if (reserve(slot.label, "bot")) { t.booked.push(slot.id); detail = "Booked! The site confirmed it."; }
+        else detail = "Tried to book, but the site didn't clearly confirm it. Check it yourself.";
+      }
       notify(`${msg}\n🤖 Booking: ${detail}`);
     }
   }
-  function schedule() {
-    clearTimeout(T.timer);
-    if (!T.running) return;
-    const jitter = (Math.random() * 2 - 1) * 1;                                // next_delay with jitter
-    T.timer = setTimeout(() => { poll(); schedule(); }, Math.max(2, T.settings.every_seconds + jitter) * 1000);
+  function poll(t) {
+    t.error = null;
+    if (t.watch.kind === "slots") return pollSlots(t);
+    const r = evaluate(t.watch, textAt(t.url), t.mem);
+    t.result = { met: r.met, detail: r.detail };
+    t.lastPoll = now();
+    note(t, r.detail, !!r.alert);
+    if (r.alert) notify(`[${t.title}] 👀 ${r.alert}\n${t.url}`);
   }
+  function check(t) { poll(t); schedule(t); }
+  function schedule(t) {
+    clearTimeout(t.timer);
+    if (!t.running) return;
+    const delay = Math.max(2, t.settings.every_seconds + (Math.random() * 2 - 1) * 0.5);  // next_delay with jitter
+    t.nextPoll = now() + delay;
+    t.timer = setTimeout(() => check(t), delay * 1000);
+  }
+  function start(t) {
+    if (t.running) return;
+    // What it remembers about the page survives a restart; the live view starts over.
+    Object.assign(t, { running: true, lastPoll: null, nextPoll: null, error: null, result: null, activity: [], slots: [] });
+    t.timer = setTimeout(() => check(t), 900 + Math.random() * 600);           // pages take a moment to load
+  }
+  function stop(t) { t.running = false; t.nextPoll = null; t.error = null; clearTimeout(t.timer); }
 
   // ---------------- dashboard API (slotsniper/dashboard.py) ----------------
+  function readUrl(value) {
+    let url = String(value || "").trim();
+    if (!url.includes("://")) url = `https://${url}`;
+    let ok = false;
+    try { const u = new URL(url); ok = /^https?:$/.test(u.protocol) && !!u.hostname; } catch { /* not a link */ }
+    if (!ok) throw new Error("the link must be a web address, like https://example.com");
+    if (!pageAt(url) && !sameUrl(url, LAUNDRY))
+      throw new Error("This demo can't open real websites. Use a practice page below, or get the free app on GitHub to watch this link.");
+    return url;
+  }
+  function readWatch(kind, text) {
+    const w = { kind: kind || "change", text: String(text || "").trim() };
+    if ((w.kind === "appears" || w.kind === "gone") && !w.text) throw new Error("type the words to look for");
+    return w;
+  }
+  function add(b) {
+    const url = readUrl(b.url), watch = readWatch(b.watch, b.text);
+    const title = String(b.title || "").trim() || new URL(url).hostname;
+    const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "slot";
+    let name = base;
+    for (let n = 2; targets.some((t) => t.name === name); n++) name = `${base}-${n}`;
+    start(makeTarget(name, title, url, watch));
+    return name;
+  }
+  function saveSettings(t, b) {
+    const filter = String(b.label_matches || "").trim();
+    if (filter) { try { rx(filter); } catch { throw new Error("That slot filter isn't a valid pattern."); } }
+    const watch = t.watch.kind === "slots" ? t.watch : readWatch(b.watch, b.text);
+    if (JSON.stringify(watch) !== JSON.stringify(t.watch)) t.mem = {};         // watching for something new
+    t.watch = watch;
+    Object.assign(t.settings, {
+      every_seconds: Math.max(2, Number(b.every_seconds) || EVERY),
+      label_matches: filter,
+      action: b.action === "book" ? "book" : "notify",
+      dry_run: !!b.dry_run, max_bookings: Math.max(1, Math.floor(Number(b.max_bookings)) || 1),
+    });
+    if (t.running) { stop(t); start(t); }
+  }
   function status() {
-    const st = !T.running ? "stopped" : (T.lastPoll === null ? "starting" : "watching");
     return {
-      channels: ["console"], vision: false,
+      channels: ["dashboard"], vision: false,
       alerts: [...alerts].reverse().slice(0, 50),
-      targets: [{
-        name: T.name, url: T.url, status: st, running: T.running, error: null,
-        last_poll: T.lastPoll, has_shot: false, booked: T.booked,
-        slots: T.slots, settings: { url: T.url, ...T.settings },
-      }],
+      targets: targets.map((t) => ({
+        name: t.name, title: t.title, url: t.url, watch: t.watch, running: t.running,
+        status: !t.running ? "stopped" : t.error ? "error" : t.lastPoll === null ? "starting" : "watching",
+        result: t.result, activity: [...t.activity].reverse(), next_poll: t.nextPoll, error: t.error,
+        last_poll: t.lastPoll, has_shot: false, booked: t.booked, attempts: t.attempts.length,
+        slots: t.slots, settings: { url: t.url, ...t.settings },
+      })),
     };
   }
   const json = (body, code = 200) => new Response(JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json" } });
@@ -278,34 +491,26 @@ Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get
     const u = String(url);
     if (!u.startsWith("/api/")) return realFetch(url, opts);
     await new Promise((r) => setTimeout(r, 60));
-    if (u === "/api/status") return json(status());
-    if (u === "/api/test-alert") { notify("slotsniper test notification 👋"); return json({ ok: true }); }
-    const m = u.match(/^\/api\/targets\/[^/]+\/([a-z-]+)/);
-    switch (m && m[1]) {
-      case "start":
-        T.running = true; T.lastPoll = null; T.open = {};
-        // the portal is a slow SPA: first poll lands after it renders
-        T.timer = setTimeout(() => { poll(); schedule(); }, 900 + Math.random() * 600);
-        return json({ ok: true });
-      case "stop": T.running = false; clearTimeout(T.timer); T.slots = []; return json({ ok: true });
-      case "check": if (T.running) { poll(); schedule(); } return json({ ok: true });
-      case "settings": {
-        const b = JSON.parse(opts.body || "{}");
-        if (b.label_matches) { try { rx(b.label_matches); } catch { return json({ ok: false, error: "That slot filter isn't a valid pattern." }, 400); } }
-        Object.assign(T.settings, {
-          every_seconds: Math.max(2, Number(b.every_seconds) || 3),
-          label_matches: (b.label_matches || "").trim(),
-          action: b.action === "book" ? "book" : "notify",
-          dry_run: !!b.dry_run, max_bookings: Math.max(1, Number(b.max_bookings) || 1),
-        });
-        if (T.running) { T.open = {}; poll(); schedule(); }
-        return json({ ok: true });
-      }
-      default: return json({ ok: false, error: "Not available in the live demo" }, 404);
+    const body = () => JSON.parse(opts.body || "{}");
+    try {
+      if (u === "/api/status") return json(status());
+      if (u === "/api/test-alert") { notify("slotsniper test notification 👋"); return json({ ok: true }); }
+      if (u === "/api/targets") return json({ ok: true, name: add(body()) });
+      const [, name, action] = u.match(/^\/api\/targets\/([^/]+)\/([a-z-]+)/) || [];
+      const t = targets.find((x) => x.name === decodeURIComponent(name || ""));
+      if (t && action === "start") start(t);
+      else if (t && action === "stop") stop(t);
+      else if (t && action === "check") { if (t.running) check(t); }
+      else if (t && action === "settings") saveSettings(t, body());
+      else if (t && action === "remove") { stop(t); targets.splice(targets.indexOf(t), 1); }
+      else return json({ ok: false, error: "Not available in the live demo" }, 404);
+      return json({ ok: true });
+    } catch (e) {
+      return json({ ok: false, error: e.message }, 400);
     }
   };
 
-  // ---------------- pretend-portal panel ----------------
+  // ---------------- practice-page panels ----------------
   function renderPortal() {
     const ul = document.getElementById("portal-list");
     if (!ul) return;
@@ -319,19 +524,64 @@ Nothing real gets booked. <a href="https://github.com/rezarizvi7/slotsniper">Get
       li.className = free ? "free" : st === "Reserved by you" ? "mine" : "";
       const btn = li.querySelector("button");
       btn.disabled = !free;
-      btn.title = "Take it before the bot does";
+      btn.title = "Take it before slotsniper does";
       btn.onclick = () => reserve(name, "human");
       ul.append(li);
     }
   }
+  function fillForm(url, title, watch, words) {
+    const form = document.getElementById("add-form");
+    form.link.value = url;
+    form.label.value = title;
+    form.watch.value = watch;
+    form.watch.dispatchEvent(new Event("change", { bubbles: true }));          // shows the words box
+    form.words.value = words;
+    document.getElementById("add-error").textContent = "";
+    form.scrollIntoView({ block: "start" });
+    document.getElementById("add-button").focus({ preventScroll: true });
+  }
+  function renderPages() {
+    const host = document.getElementById("practice-pages");
+    for (const p of PAGES) {
+      const el = document.createElement("div");
+      el.className = "practice-page";
+      el.innerHTML = `<label></label><code></code><textarea rows="5" spellcheck="false"></textarea>
+        <div class="actions"><button class="btn primary"></button><button class="btn">Watch this page</button></div>`;
+      const [label, code, box] = ["label", "code", "textarea"].map((s) => el.querySelector(s));
+      const [change, use] = el.querySelectorAll("button");
+      label.textContent = p.title;
+      label.htmlFor = box.id = `page-${p.id}`;
+      code.textContent = p.url;
+      box.value = p.text;
+      change.id = `flip-${p.id}`;
+      use.id = `use-${p.id}`;
+      const sync = () => { change.textContent = p.buttons[contains(p.text, p.flip[1]) ? 1 : 0]; };
+      box.oninput = () => { p.text = box.value; sync(); };
+      change.onclick = () => {
+        const [from, to] = contains(p.text, p.flip[1]) ? [p.flip[1], p.flip[0]] : p.flip;
+        // Swap the status line, or add it back if it was edited away.
+        const at = p.text.toLowerCase().indexOf(from.toLowerCase());
+        p.text = box.value = at < 0 ? `${p.text}\n${to}`.trim() : p.text.slice(0, at) + to + p.text.slice(at + from.length);
+        sync();
+      };
+      use.onclick = () => fillForm(p.url, p.title, p.watch, p.words);
+      sync();
+      host.append(el);
+    }
+  }
+
+  // Start with two watches already running, so there's something to see right away.
+  start(makeTarget("laundry-west", "Laundry · West Hall", LAUNDRY, { kind: "slots", text: "" },
+    { label_matches: "(?i)washer", action: "book" }));
+  start(makeTarget("spring-fest", "Spring Fest tickets", PAGES[0].url, { kind: "gone", text: "Sold out" }));
+
   document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("free-one").onclick = () => {
-      const busy = Object.keys(MACHINES).filter((k) => MACHINES[k].startsWith("In use"));
-      if (busy.length) { MACHINES[pick(busy)] = "Available"; renderPortal(); }
-    };
+    document.getElementById("free-one").onclick = () => { freeOne(); renderPortal(); };
+    document.getElementById("use-laundry").onclick = () => fillForm(LAUNDRY, "All laundry machines", "slots", "");
     const url = document.querySelector('#settings-form input[name="url"]');
     url.readOnly = true;
-    url.title = "The live demo can only watch the pretend portal. Download slotsniper to watch your real school site.";
+    url.title = "You can't change the link in the demo. Add another practice page instead.";
+    renderPages();
     renderPortal();
   });
 })();
@@ -351,6 +601,14 @@ const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Typ
 let latest = null;
 const cards = new Map();
 
+const soon = (t) => {
+  const s = Math.round(t - Date.now() / 1000);
+  return s <= 0 ? "now" : s < 60 ? `in ${s}s` : `in ${Math.ceil(s / 60)}m`;
+};
+const every = (s) => s < 60 ? `${s}s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(1)} hr`;
+const lookingFor = (w) => w.kind === "appears" ? `Alerts you when “${w.text}” shows up`
+  : w.kind === "gone" ? `Alerts you when “${w.text}” goes away` : "Alerts you when the page changes";
+
 function modeOf(s) {
   if (s.action !== "book") return ["Alerts only", ""];
   return s.dry_run ? ["Auto-book · practice", "practice"] : ["Auto-book · LIVE", "live"];
@@ -367,6 +625,7 @@ function makeCard(t) {
         <button class="btn check">Check now</button>
         <button class="btn login">Log in</button>
         <button class="btn edit">Settings</button>
+        <button class="btn remove">Remove</button>
       </div>
     </div>
     <div class="meta"></div>
@@ -375,8 +634,25 @@ function makeCard(t) {
       <button class="btn primary login-done" style="margin-left:6px">I'm logged in</button>
     </div>
     <div class="banner error" hidden></div>
+    <div class="result" hidden></div>
     <div class="slots"></div>
-    <details><summary>What the robot sees (latest screenshot)</summary><img alt="Latest screenshot of the portal"></details>`;
+    <details class="activity" open><summary>Recent checks</summary><ol class="log"></ol></details>
+    <details class="shot"><summary>What the robot sees (latest screenshot)</summary><img alt="Latest screenshot of the page"></details>`;
+  $(".shot", el).open = t.watch.kind !== "slots";
+  let sure = null;  // the first click asks, a second one within 4 seconds removes
+  $(".remove", el).onclick = async (e) => {
+    const button = e.currentTarget;
+    if (!sure) {
+      button.textContent = "Really remove?";
+      button.classList.add("stop");
+      sure = setTimeout(() => { sure = null; button.textContent = "Remove"; button.classList.remove("stop"); }, 4000);
+      return;
+    }
+    clearTimeout(sure);
+    button.disabled = true;
+    await post(`/api/targets/${encodeURIComponent(el.dataset.name)}/remove`);
+    refresh();
+  };
   $(".toggle", el).onclick = async (e) => {
     e.target.disabled = true;
     const t = latest.targets.find((x) => x.name === el.dataset.name);
@@ -397,7 +673,7 @@ function makeCard(t) {
 }
 
 function renderCard(el, t) {
-  $(".name", el).textContent = t.name;
+  $(".name", el).textContent = t.title;
   const pill = $(".pill", el);
   pill.className = "pill " + t.status.replace(/\s+/g, "-");
   pill.textContent = t.status;
@@ -414,24 +690,44 @@ function renderCard(el, t) {
   $(".login-banner", el).hidden = !loggingIn;
   toggle.disabled ||= loggingIn;
 
-  const [mode, cls] = modeOf(t.settings);
+  const isPage = t.watch.kind !== "slots";
+  const [mode, cls] = isPage ? ["Alerts only", ""] : modeOf(t.settings);
   const open = t.slots.filter((s) => s.available).length;
   $(".meta", el).innerHTML = `
     <span class="mode ${cls}">${mode}</span>
-    <span>Every ${t.settings.every_seconds}s</span>
+    <span>Every ${every(t.settings.every_seconds)}</span>
     <span>Checked ${ago(t.last_poll)}</span>
+    ${t.running ? `<span>${t.next_poll ? `Next check ${soon(t.next_poll)}` : "Checking now…"}</span>` : ""}
     ${t.slots.length ? `<span>${t.slots.length} found · ${open} open</span>` : ""}
-    ${t.booked.length ? `<span>Booked: ${t.booked.length}</span>` : ""}`;
+    ${t.attempts ? `<span>Booked: ${t.booked.length} · Booking tries: ${t.attempts} of ${t.settings.max_bookings}</span>` : ""}`;
 
-  const banner = $(".banner", el);
+  const banner = $(".banner.error", el);  // not just ".banner": that's the login one, button and all
   let msg = t.error;
   if (t.status === "login needed") msg = "You're not logged in to this site (or your login expired). Click Log in.";
   banner.hidden = !msg;
   banner.textContent = msg || "";
 
+  const result = $(".result", el);
+  result.hidden = !isPage;
+  result.classList.toggle("met", !!t.result?.met);
+  if (isPage) {
+    const now = t.result?.detail || (t.running || t.status === "starting" ? "Opening the page…" : "Press Start watching to begin.");
+    result.innerHTML = `<small>${esc(lookingFor(t.watch))}</small>${esc(now)}`;
+  }
+
+  $(".activity", el).hidden = !t.activity.length;
+  const logKey = JSON.stringify(t.activity);
+  if (el.dataset.log !== logKey) {  // only redraw on news, so scrolling back through it works
+    el.dataset.log = logKey;
+    $(".log", el).innerHTML = t.activity.map((a) =>
+      `<li class="${a.hit ? "hit" : ""}"><time>${clock(a.time)}</time><span>${esc(a.text)}</span></li>`).join("");
+  }
+
   const grid = $(".slots", el);
+  grid.hidden = isPage;
   if (!t.slots.length) {
-    grid.innerHTML = `<div class="empty">${t.running ? "Looking…" : "Press Start watching to begin."}</div>`;
+    const none = t.last_poll ? "No slots found on this page. To watch it for words or changes instead, add the link again above." : "Looking…";
+    grid.innerHTML = `<div class="empty">${t.running ? none : "Press Start watching to begin."}</div>`;
   } else {
     grid.innerHTML = t.slots.map((s) => {
       const booked = t.booked.includes(s.id);
@@ -441,8 +737,8 @@ function renderCard(el, t) {
     }).join("");
   }
 
-  const img = $("details img", el);
-  const det = $("details", el);
+  const img = $(".shot img", el);
+  const det = $(".shot", el);
   det.hidden = !t.has_shot;
   if (t.has_shot && img.dataset.poll !== String(t.last_poll)) {
     img.dataset.poll = String(t.last_poll);
@@ -461,9 +757,12 @@ function render(data) {
 
   const host = $("#targets");
   if (!cards.size) host.innerHTML = "";
-  if (!data.targets.length) host.innerHTML = `<div class="panel card empty">No targets in config.yaml yet.</div>`;
+  for (const [name, card] of cards) {
+    if (!data.targets.some((t) => t.name === name)) { card.remove(); cards.delete(name); }
+  }
+  if (!data.targets.length) host.innerHTML = `<div class="panel card empty">Nothing to watch yet. Paste a link above.</div>`;
   for (const t of data.targets) {
-    if (!cards.has(t.name)) { const c = makeCard(t); cards.set(t.name, c); host.append(c); }
+    if (!cards.has(t.name)) { const c = makeCard(t); cards.set(t.name, c); host.prepend(c); }  // newest on top
     renderCard(cards.get(t.name), t);
   }
 
@@ -481,14 +780,22 @@ async function refresh() {
 const dlg = $("#settings"), form = $("#settings-form");
 let editing = null;
 function syncWarning() {
-  $("#live-warning").hidden = !(form.on_open.value === "book" && !form.dry_run.checked);
+  const isPage = latest.targets.find((x) => x.name === editing).watch.kind !== "slots";
+  for (const el of form.querySelectorAll(".page-only")) el.hidden = !isPage;
+  for (const el of form.querySelectorAll(".slots-only")) el.hidden = isPage;
+  const needsWords = isPage && form.watch.value !== "change";
+  $("#edit-words").hidden = !needsWords;
+  form.words.required = needsWords;
+  $("#live-warning").hidden = isPage || !(form.on_open.value === "book" && !form.dry_run.checked);
   form.dry_run.disabled = form.max_bookings.disabled = form.on_open.value !== "book";
 }
 form.addEventListener("change", syncWarning);
 function openSettings(name) {
   const t = latest.targets.find((x) => x.name === name);
   editing = name;
-  $("#settings-title").textContent = `Settings · ${name}`;
+  $("#settings-title").textContent = `Settings · ${t.title}`;
+  if (t.watch.kind !== "slots") form.watch.value = t.watch.kind;
+  form.words.value = t.watch.text;
   const s = t.settings;
   form.url.value = s.url; form.every_seconds.value = s.every_seconds; form.label_matches.value = s.label_matches;
   form.on_open.value = s.action; form.dry_run.checked = s.dry_run; form.max_bookings.value = s.max_bookings;
@@ -500,12 +807,43 @@ $("#save").onclick = async (e) => {
   if (!form.reportValidity()) return;
   e.preventDefault();
   const body = { url: form.url.value, every_seconds: Number(form.every_seconds.value), label_matches: form.label_matches.value,
-    action: form.on_open.value, dry_run: form.dry_run.checked, max_bookings: Number(form.max_bookings.value) };
+    action: form.on_open.value, dry_run: form.dry_run.checked, max_bookings: Number(form.max_bookings.value),
+    watch: form.watch.value, text: form.watch.value === "change" ? "" : form.words.value };
   const r = await post(`/api/targets/${encodeURIComponent(editing)}/settings`, body);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { $("#form-error").textContent = j.error || "Couldn't save."; return; }
   dlg.close(); refresh();
 };
+
+// ---- add a link ----
+const addForm = $("#add-form");
+function syncAdd() {
+  const kind = addForm.watch.value, needsWords = kind === "appears" || kind === "gone";
+  $("#add-words").hidden = !needsWords;
+  addForm.words.required = needsWords;
+  addForm.words.placeholder = kind === "gone" ? "Sold out" : "In stock";
+}
+addForm.watch.addEventListener("change", syncAdd);
+addForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const button = $("#add-button"), error = $("#add-error");
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const r = await post("/api/targets", { url: addForm.link.value, title: addForm.label.value, watch: addForm.watch.value,
+      text: addForm.words.required ? addForm.words.value : "", every_seconds: Number(addForm.every.value) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = j.error || "Couldn't add that link."; return; }
+    addForm.reset();
+    syncAdd();
+    await refresh();
+  } catch {
+    error.textContent = "Can't reach slotsniper. Is it still running?";
+  } finally {
+    button.disabled = false;
+  }
+};
+syncAdd();
 
 $("#test-alert").onclick = () => post("/api/test-alert").then(refresh);
 refresh();

@@ -217,7 +217,8 @@
       </div>
     </div>
     <label class="check slots-only"><input type="checkbox" name="dry_run"> Practice mode (pretend to book, don't really click)</label>
-    <label class="field slots-only">Most bookings to make <input type="number" name="max_bookings" min="1" step="1"></label>
+    <label class="field slots-only">Most booking tries <small>Every real click counts, even if the site doesn't confirm it.</small>
+      <input type="number" name="max_bookings" min="1" step="1"></label>
     <div class="banner warn" id="live-warning" hidden>Live mode will really reserve slots for you.</div>
     <div class="form-error" id="form-error"></div>
     <div class="dialog-actions">
@@ -280,8 +281,17 @@ function makeCard(t) {
     <details class="activity" open><summary>Recent checks</summary><ol class="log"></ol></details>
     <details class="shot"><summary>What the robot sees (latest screenshot)</summary><img alt="Latest screenshot of the page"></details>`;
   $(".shot", el).open = t.watch.kind !== "slots";
-  $(".remove", el).onclick = async () => {
-    if (!confirm(`Stop watching and remove "${$(".name", el).textContent}"?`)) return;
+  let sure = null;  // the first click asks, a second one within 4 seconds removes
+  $(".remove", el).onclick = async (e) => {
+    const button = e.currentTarget;
+    if (!sure) {
+      button.textContent = "Really remove?";
+      button.classList.add("stop");
+      sure = setTimeout(() => { sure = null; button.textContent = "Remove"; button.classList.remove("stop"); }, 4000);
+      return;
+    }
+    clearTimeout(sure);
+    button.disabled = true;
     await post(`/api/targets/${encodeURIComponent(el.dataset.name)}/remove`);
     refresh();
   };
@@ -331,7 +341,7 @@ function renderCard(el, t) {
     <span>Checked ${ago(t.last_poll)}</span>
     ${t.running ? `<span>${t.next_poll ? `Next check ${soon(t.next_poll)}` : "Checking now…"}</span>` : ""}
     ${t.slots.length ? `<span>${t.slots.length} found · ${open} open</span>` : ""}
-    ${t.booked.length ? `<span>Booked: ${t.booked.length}</span>` : ""}`;
+    ${t.attempts ? `<span>Booked: ${t.booked.length} · Booking tries: ${t.attempts} of ${t.settings.max_bookings}</span>` : ""}`;
 
   const banner = $(".banner.error", el);  // not just ".banner": that's the login one, button and all
   let msg = t.error;

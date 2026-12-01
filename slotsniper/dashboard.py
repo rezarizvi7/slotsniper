@@ -163,6 +163,7 @@ class Dashboard:
             "last_poll": w.last_poll if w else None,
             "has_shot": bool(w and w.last_shot),
             "booked": w.state.booked if w else [],
+            "attempts": len(w.state.attempts) if w else 0,
             "slots": [{"id": s.id, "label": s.label, "status": s.status, "available": s.available, "source": s.source}
                       for s in (w.slots if w else [])],
             "settings": {

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from playwright.async_api import Browser, BrowserContext, Page, Playwright
 
-from .book import book
+from .book import book, shot
 from .config import Config, TargetCfg
 from .extract import Slot, VlmExtractor, dom_extract
 from .locators import rx
@@ -166,7 +166,7 @@ class TargetWatcher:
                 await page.get_by_text(w.text).first.scroll_into_view_if_needed(timeout=1_000)
             except Exception:
                 pass
-        self.page_result, self.last_shot, self.last_poll = result, await page.screenshot(), time.time()
+        self.page_result, self.last_shot, self.last_poll = result, await shot(page), time.time()
         self._note(result.detail, hit=result.alert is not None)
         if result.alert:
             await self.notify.send(f"[{self.t.display}] 👀 {result.alert}\n{self.t.url}", self.last_shot)
@@ -182,14 +182,14 @@ class TargetWatcher:
                 return []
         if self.session_expired:
             self._note("Login needed")
-            self.last_shot, self.last_poll = await page.screenshot(), time.time()
+            self.last_shot, self.last_poll = await shot(page), time.time()
             await self._warn_once("session", "🔒 Login needed. Click Log in on the dashboard, "
                                   f"or run: python -m slotsniper login --target {self.t.name}")
             return []
         self.warned.discard("session")
 
         slots = await self.extract(page)
-        self.slots, self.last_shot, self.last_poll = slots, await page.screenshot(), time.time()
+        self.slots, self.last_shot, self.last_poll = slots, await shot(page), time.time()
         fresh = self.state.newly_open(slots)
         log.info("[%s] %d slots, %d open, %d newly open", self.t.name, len(slots),
                  sum(s.available for s in slots), len(fresh))
@@ -203,12 +203,18 @@ class TargetWatcher:
     async def on_open(self, page: Page, slot: Slot) -> None:
         act = self.t.action
         msg = f"[{self.t.display}] ✅ {slot.label} just opened ({slot.status})\n{self.t.url}"
-        if act.kind != "book" or len(self.state.booked) >= act.max_bookings:
-            await self.notify.send(msg, await page.screenshot())
+        if act.kind != "book" or len(self.state.attempts) >= act.max_bookings:
+            await self.notify.send(msg, await shot(page))
             return
-        result = await book(page, slot, act, self.t.extractor)
+
+        def count_try() -> None:
+            self.state.attempts.append(slot.id)
+            self.state.save()
+
+        result = await book(page, slot, act, self.t.extractor, count_try)
         if result.ok and not act.dry_run:
             self.state.booked.append(slot.id)
+            self.state.save()
         await self.notify.send(f"{msg}\n🤖 Booking: {result.detail}", result.screenshot)
 
     def next_delay(self) -> float:
