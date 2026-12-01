@@ -1,7 +1,8 @@
 # slotsniper
 
-**Stop refreshing the laundry / gym / class registration page.** slotsniper watches it for you
-and the second a slot opens it texts you on Telegram or Discord, and can even book it for you.
+**Stop refreshing web pages.** Paste a link and slotsniper watches it for you: tickets, a product,
+an event, a class, a laundry or gym booking page. When something happens it messages you on
+Telegram or Discord. On booking pages it can even grab the slot for you.
 
 ![slotsniper dashboard](docs/dashboard.png)
 
@@ -52,27 +53,54 @@ Keep the black window open while you use slotsniper. Closing it stops slotsniper
 
 > Dashboard didn't open? Type **http://127.0.0.1:8000** into your browser.
 
-### 4. Try the demo
-slotsniper comes with a pretend laundry website so you can see it work right away.
-- On the dashboard, click **Start watching**.
+### 4. Watch any link
+In the **Watch a link** box at the top of the dashboard:
+1. Paste the link.
+2. Pick what you want to hear about:
+
+   | Tell me when… | Good for |
+   |---|---|
+   | **Anything on the page changes** | News, class pages, announcements |
+   | **These words show up** | `In stock`, `Register now` |
+   | **These words go away** | `Sold out`, `Waitlist only` |
+   | **A slot opens** | Booking pages that list slots (see the next section) |
+
+3. Click **Start watching**. It starts right away.
+
+The card shows the current result, a countdown to the next check, recent checks, and a screenshot of
+what slotsniper sees. Click **Check now** to check right away, or **Remove** when you're done.
+
+Good to know:
+- Use words if you can. "Anything changes" can alert a lot on busy pages. slotsniper ignores things that
+  differ on every load, like ads and counters, but not everything.
+- It matches whole words: `available` won't match `unavailable`, but it will match `not available`.
+- "These words go away" only alerts after it has seen the words, so a typo can't set it off.
+- Some sites, including some big stores and ticket sellers, block automated visits. slotsniper tells you
+  when that happens. It won't try to get around it.
+
+### 5. Try the booking demo (optional)
+slotsniper also comes with a pretend laundry website that shows automatic booking.
+- On the **laundry-west** card, click **Start watching**.
 - Within a few seconds the machines appear: 🟢 **Open** or ⬜ **Taken**.
 - When a machine opens, an alert appears on the right. In *practice mode* it shows what it *would* have clicked.
 - Open **http://localhost:8765** in another tab to see the pretend laundry site itself.
 
 ---
 
-## Using it on your real school site
+## Booking slots on a real site
 
-1. On the dashboard, click **Settings**.
-2. Paste the address of the page that lists the slots (e.g. your laundry or gym booking page) into **Page to watch**.
+1. Add the page with **Tell me when → A slot opens**. If it needs a login, do step 7 next. Then click **Settings** on its card.
+2. Check that **Page to watch** is the page that lists the slots, e.g. your laundry or gym booking page.
 3. Set **Check every** to **30 seconds or more**. Checking faster can get you blocked and isn't fair to the school's servers.
 4. Optional: fill in **Only these slots** with words to match, such as `washer` or `mon|wed`.
 5. Choose **Just alert me** or **Book it for me**. Leave **Practice mode** ticked until you've seen it pick the right slot.
 6. Click **Save**.
 7. If the site needs you to sign in, click **Log in**. A browser window opens. Sign in like normal
    (school login, Duo, etc.), then click **I'm logged in** on the dashboard.
-   slotsniper remembers the login. It never sees or saves your password.
-8. Click **Start watching**.
+   slotsniper saves the login (cookies), never your password. This works for any link you watch.
+   The saved logins are in the `.state` folder. Treat it like a password and never share it.
+   **Remove** deletes that link's saved login.
+8. If it isn't already running, click **Start watching**.
 
 **Is it working?** If the machines or time slots show up on the dashboard, you're good.
 If nothing shows up, open **What the robot sees** to look at the screenshot.
@@ -118,7 +146,7 @@ find the book button instead. The dashboard shows **vision on** when it's active
 
 ### Architecture
 ```
-dashboard (aiohttp, 127.0.0.1) ──► TargetWatcher per target (asyncio task, persistent browser profile)
+dashboard (aiohttp, 127.0.0.1) ──► TargetWatcher per target (asyncio task, own cookies, one shared browser)
                                       │
 page load ─► session check ─► extract slots ─► diff vs last poll ─► notify / book ─► jittered sleep
                  │                 │
@@ -126,6 +154,7 @@ page load ─► session check ─► extract slots ─► diff vs last poll ─
                  │                 └─ VLM: screenshot → Claude → slots + click coordinates
                  └─ expired? alert once, show "Log in"
 ```
+Page watches (`watch.kind`: `appears`, `gone`, `change`) go through `pagewatch.py` instead of the slot steps.
 
 | Problem | How it's handled |
 |---|---|
@@ -133,7 +162,10 @@ page load ─► session check ─► extract slots ─► diff vs last poll ─
 | Minified/random CSS classes | Locator specs prefer ARIA roles and visible text (`role:button:(?i)reserve`) over CSS; each field is a fallback chain |
 | Portal redesign breaks selectors | If every DOM spec matches nothing, it warns once and falls back to a vision model reading the screenshot |
 | List re-renders between read and click | Booking re-finds the slot by label, not index, then checks the button is enabled |
-| SSO / Duo / 2FA | A human logs in once in a real window, and the persistent profile keeps the cookies. No passwords stored |
+| SSO / Duo / 2FA | A human logs in once in a real window, and the cookies (session cookies included) are saved per target. No passwords stored |
+| Many links on a small computer | One shared browser with a context per target. Page checks open a tab, close it, and run at most two at a time |
+| Ads, counters and half-loaded pages | Changes and missing words are confirmed by a reload. Lines that differ between loads are ignored |
+| Error pages and bot checks | Reported as errors, never as a change or as words going away |
 | Session expiry | URL/text heuristics, one alert, and a dashboard "Log in" prompt |
 | Flaky network / 500s | Exponential backoff (up to 16×), with an alert after 3 failures in a row |
 | Alert spam | Alerts fire on *transitions* (closed→open), with one-shot warnings |
@@ -168,7 +200,8 @@ start.bat / start.command   one-click launchers (venv + deps + dashboard)
 slotsniper/
   dashboard.py  local web UI + JSON API
   web/          dashboard page (vanilla HTML/JS, no build step)
-  watcher.py    poll loop, session checks, backoff
+  watcher.py    poll loop, shared browser, saved logins, backoff
+  pagewatch.py  watch any page for words or changes
   extract.py    DOM extractor + Claude vision extractor → Slot
   book.py       click + confirmation check
   locators.py   spec strings → Playwright locators, fallback chains

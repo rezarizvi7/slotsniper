@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class BrowserCfg(BaseModel):
@@ -51,14 +52,40 @@ class ActionCfg(BaseModel):
     max_bookings: int = 1
 
 
+class WatchCfg(BaseModel):
+    # slots: a list of bookable things. The others work on any page (see pagewatch.py).
+    kind: Literal["slots", "appears", "gone", "change"] = "slots"
+    text: str = ""  # the words to look for, for "appears" and "gone"
+
+    @model_validator(mode="after")
+    def _needs_text(self):
+        if self.kind in ("appears", "gone") and not self.text.strip():
+            raise ValueError("type the words to look for")
+        return self
+
+
 class TargetCfg(BaseModel):
-    name: str
+    name: str  # also names files on disk, so the dashboard only creates slug-style ones
+    title: str | None = None  # friendlier name for the dashboard and alerts
     url: str
+    watch: WatchCfg = Field(default_factory=WatchCfg)
     poll: PollCfg = Field(default_factory=PollCfg)
     session: SessionCfg = Field(default_factory=SessionCfg)
     extractor: ExtractorCfg = Field(default_factory=ExtractorCfg)
     label_matches: str | None = None
     action: ActionCfg = Field(default_factory=ActionCfg)
+
+    @property
+    def display(self) -> str:
+        return self.title or self.name
+
+    @field_validator("url")
+    @classmethod
+    def _web_url(cls, v: str) -> str:
+        parts = urlsplit(v)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("the link must be a web address, like https://example.com")
+        return v
 
 
 class NotifyCfg(BaseModel):

@@ -56,6 +56,8 @@ async def dom_extract(page: Page, cfg: ExtractorCfg) -> list[Slot] | None:
         text = " ".join((await item.inner_text()).split())
         if not text:
             continue
+        if not avail.search(text) and not (unavail and unavail.search(text)):
+            continue  # menus and footers are lists too; only things with a status are slots
         label = await read_field(item, cfg.label) or text[:60]
         is_open = bool(avail.search(text)) and not (unavail and unavail.search(text))
         slots.append(Slot(slug(label), label, text, is_open, "dom", items_spec=spec))

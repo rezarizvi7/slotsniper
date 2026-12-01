@@ -105,6 +105,25 @@
   .feed time { display: block; color: var(--faint); font-size: 11px; margin-bottom: 2px; }
   @media (max-width: 900px) { .feed { position: static; max-height: 420px; } }
 
+  .add { padding: 18px; }
+  .add h2 { font-size: 16px; margin: 0 0 2px; }
+  .add > p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .add-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .add-grid .wide { grid-column: 1 / -1; }
+  .add-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  @media (max-width: 560px) { .add-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .result { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--taken); font-weight: 600;
+    overflow-wrap: anywhere; }
+  .result.met { background: var(--accent-soft); color: var(--accent-text); }
+  .result small { display: block; font-weight: 400; color: var(--muted); margin-bottom: 2px; overflow-wrap: anywhere; }
+  .log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); max-height: 150px;
+    overflow-y: auto; }
+  .log li { display: flex; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
+  .log time { color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .log .hit { color: var(--accent-text); font-weight: 600; }
+  [hidden] { display: none !important; }
+
   dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text);
     padding: 0; width: min(460px, calc(100vw - 32px)); }
   dialog::backdrop { background: rgba(0, 0, 0, .45); }
@@ -112,7 +131,7 @@
   dialog h3 { margin: 0; font-size: 16px; }
   label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; }
   label.field small { color: var(--muted); font-weight: 400; }
-  input[type=text], input[type=number], input[type=url] { padding: 8px 10px; border: 1px solid var(--border);
+  input[type=text], input[type=number], input[type=url], select { padding: 8px 10px; border: 1px solid var(--border);
     border-radius: 8px; background: var(--bg); width: 100%; }
   .radios { display: flex; gap: 8px; }
   .radios label { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; cursor: pointer; font-size: 13px; }
@@ -126,7 +145,7 @@
 <header>
   <div class="brand">
     <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="16" r="3.5" fill="var(--accent)"/><path d="M16 1v6M16 25v6M1 16h6M25 16h6" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/></svg>
-    <div><h1>slotsniper</h1><p>Watches portals and grabs a slot the second it opens</p></div>
+    <div><h1>slotsniper</h1><p>Watches any page and tells you the moment something happens</p></div>
   </div>
   <div class="chips">
     <span id="chips"></span>
@@ -135,11 +154,44 @@
 </header>
 
 <main>
-  <section class="stack" id="targets"><div class="panel card empty">Loading…</div></section>
+  <div class="stack">
+    <form class="panel add" id="add-form">
+      <h2>Watch a link</h2>
+      <p>Paste any page: a product, tickets, an event, a class, a booking page.</p>
+      <div class="add-grid">
+        <label class="field wide">Link
+          <input type="text" name="link" inputmode="url" placeholder="https://example.com/page" autocomplete="off" required></label>
+        <label class="field">Tell me when
+          <select name="watch">
+          <option value="change">Anything on the page changes</option>
+          <option value="appears">These words show up</option>
+          <option value="gone">These words go away</option>
+          <option value="slots">A slot opens (booking pages)</option>
+          </select></label>
+        <label class="field">Check every
+          <select name="every">
+            <option value="30">30 seconds</option>
+            <option value="60" selected>1 minute</option>
+            <option value="300">5 minutes</option>
+            <option value="900">15 minutes</option>
+            <option value="3600">1 hour</option>
+          </select></label>
+        <label class="field wide" id="add-words" hidden>Words to look for
+          <input type="text" name="words" placeholder="Sold out" autocomplete="off"></label>
+        <label class="field wide">Name (optional)
+          <input type="text" name="label" placeholder="Concert tickets" maxlength="60" autocomplete="off"></label>
+      </div>
+      <div class="add-foot">
+        <button class="btn primary" id="add-button">Start watching</button>
+        <span class="form-error" id="add-error" role="alert"></span>
+      </div>
+    </form>
+    <section class="stack" id="targets"><div class="panel card empty">Loading…</div></section>
+  </div>
   <aside class="panel feed">
     <h3>Alerts <span class="chip" id="alert-count">0</span></h3>
     <ol id="alerts"></ol>
-    <div class="empty" id="alerts-empty">No alerts yet. When a slot opens, it shows up here and on your phone.</div>
+    <div class="empty" id="alerts-empty">No alerts yet. They show up here, and on your phone once Telegram or Discord is set up.</div>
   </aside>
 </main>
 
@@ -147,18 +199,25 @@
   <form method="dialog" id="settings-form">
     <h3 id="settings-title">Settings</h3>
     <label class="field">Page to watch <input type="url" name="url" required></label>
-    <label class="field">Check every (seconds) <small>Keep this at 30+ on real school sites, so you don't overload them.</small>
+    <label class="field page-only">Tell me when
+      <select name="watch">
+          <option value="change">Anything on the page changes</option>
+          <option value="appears">These words show up</option>
+          <option value="gone">These words go away</option>
+      </select></label>
+    <label class="field page-only" id="edit-words">Words to look for <input type="text" name="words"></label>
+    <label class="field">Check every (seconds) <small>Keep this at 30+ on real sites, so you don't overload them.</small>
       <input type="number" name="every_seconds" min="1" step="1" required></label>
-    <label class="field">Only these slots (optional) <small>Text to match, e.g. <code>washer</code> or <code>mon|wed</code>. Blank means all.</small>
+    <label class="field slots-only">Only these slots (optional) <small>Text to match, e.g. <code>washer</code> or <code>mon|wed</code>. Blank means all.</small>
       <input type="text" name="label_matches" placeholder="(?i)washer"></label>
-    <div class="field" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">When a slot opens
+    <div class="field slots-only" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">When a slot opens
       <div class="radios">
         <label><input type="radio" name="on_open" value="notify"> Just alert me</label>
         <label><input type="radio" name="on_open" value="book"> Book it for me</label>
       </div>
     </div>
-    <label class="check"><input type="checkbox" name="dry_run"> Practice mode (pretend to book, don't really click)</label>
-    <label class="field">Most bookings to make <input type="number" name="max_bookings" min="1" step="1"></label>
+    <label class="check slots-only"><input type="checkbox" name="dry_run"> Practice mode (pretend to book, don't really click)</label>
+    <label class="field slots-only">Most bookings to make <input type="number" name="max_bookings" min="1" step="1"></label>
     <div class="banner warn" id="live-warning" hidden>Live mode will really reserve slots for you.</div>
     <div class="form-error" id="form-error"></div>
     <div class="dialog-actions">
@@ -183,6 +242,14 @@ const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Typ
 let latest = null;
 const cards = new Map();
 
+const soon = (t) => {
+  const s = Math.round(t - Date.now() / 1000);
+  return s <= 0 ? "now" : s < 60 ? `in ${s}s` : `in ${Math.ceil(s / 60)}m`;
+};
+const every = (s) => s < 60 ? `${s}s` : s < 3600 ? `${+(s / 60).toFixed(1)} min` : `${+(s / 3600).toFixed(1)} hr`;
+const lookingFor = (w) => w.kind === "appears" ? `Alerts you when “${w.text}” shows up`
+  : w.kind === "gone" ? `Alerts you when “${w.text}” goes away` : "Alerts you when the page changes";
+
 function modeOf(s) {
   if (s.action !== "book") return ["Alerts only", ""];
   return s.dry_run ? ["Auto-book · practice", "practice"] : ["Auto-book · LIVE", "live"];
@@ -199,6 +266,7 @@ function makeCard(t) {
         <button class="btn check">Check now</button>
         <button class="btn login">Log in</button>
         <button class="btn edit">Settings</button>
+        <button class="btn remove">Remove</button>
       </div>
     </div>
     <div class="meta"></div>
@@ -207,8 +275,16 @@ function makeCard(t) {
       <button class="btn primary login-done" style="margin-left:6px">I'm logged in</button>
     </div>
     <div class="banner error" hidden></div>
+    <div class="result" hidden></div>
     <div class="slots"></div>
-    <details><summary>What the robot sees (latest screenshot)</summary><img alt="Latest screenshot of the portal"></details>`;
+    <details class="activity" open><summary>Recent checks</summary><ol class="log"></ol></details>
+    <details class="shot"><summary>What the robot sees (latest screenshot)</summary><img alt="Latest screenshot of the page"></details>`;
+  $(".shot", el).open = t.watch.kind !== "slots";
+  $(".remove", el).onclick = async () => {
+    if (!confirm(`Stop watching and remove "${$(".name", el).textContent}"?`)) return;
+    await post(`/api/targets/${encodeURIComponent(el.dataset.name)}/remove`);
+    refresh();
+  };
   $(".toggle", el).onclick = async (e) => {
     e.target.disabled = true;
     const t = latest.targets.find((x) => x.name === el.dataset.name);
@@ -229,7 +305,7 @@ function makeCard(t) {
 }
 
 function renderCard(el, t) {
-  $(".name", el).textContent = t.name;
+  $(".name", el).textContent = t.title;
   const pill = $(".pill", el);
   pill.className = "pill " + t.status.replace(/\s+/g, "-");
   pill.textContent = t.status;
@@ -246,24 +322,44 @@ function renderCard(el, t) {
   $(".login-banner", el).hidden = !loggingIn;
   toggle.disabled ||= loggingIn;
 
-  const [mode, cls] = modeOf(t.settings);
+  const isPage = t.watch.kind !== "slots";
+  const [mode, cls] = isPage ? ["Alerts only", ""] : modeOf(t.settings);
   const open = t.slots.filter((s) => s.available).length;
   $(".meta", el).innerHTML = `
     <span class="mode ${cls}">${mode}</span>
-    <span>Every ${t.settings.every_seconds}s</span>
+    <span>Every ${every(t.settings.every_seconds)}</span>
     <span>Checked ${ago(t.last_poll)}</span>
+    ${t.running ? `<span>${t.next_poll ? `Next check ${soon(t.next_poll)}` : "Checking now…"}</span>` : ""}
     ${t.slots.length ? `<span>${t.slots.length} found · ${open} open</span>` : ""}
     ${t.booked.length ? `<span>Booked: ${t.booked.length}</span>` : ""}`;
 
-  const banner = $(".banner", el);
+  const banner = $(".banner.error", el);  // not just ".banner": that's the login one, button and all
   let msg = t.error;
   if (t.status === "login needed") msg = "You're not logged in to this site (or your login expired). Click Log in.";
   banner.hidden = !msg;
   banner.textContent = msg || "";
 
+  const result = $(".result", el);
+  result.hidden = !isPage;
+  result.classList.toggle("met", !!t.result?.met);
+  if (isPage) {
+    const now = t.result?.detail || (t.running || t.status === "starting" ? "Opening the page…" : "Press Start watching to begin.");
+    result.innerHTML = `<small>${esc(lookingFor(t.watch))}</small>${esc(now)}`;
+  }
+
+  $(".activity", el).hidden = !t.activity.length;
+  const logKey = JSON.stringify(t.activity);
+  if (el.dataset.log !== logKey) {  // only redraw on news, so scrolling back through it works
+    el.dataset.log = logKey;
+    $(".log", el).innerHTML = t.activity.map((a) =>
+      `<li class="${a.hit ? "hit" : ""}"><time>${clock(a.time)}</time><span>${esc(a.text)}</span></li>`).join("");
+  }
+
   const grid = $(".slots", el);
+  grid.hidden = isPage;
   if (!t.slots.length) {
-    grid.innerHTML = `<div class="empty">${t.running ? "Looking…" : "Press Start watching to begin."}</div>`;
+    const none = t.last_poll ? "No slots found on this page. To watch it for words or changes instead, add the link again above." : "Looking…";
+    grid.innerHTML = `<div class="empty">${t.running ? none : "Press Start watching to begin."}</div>`;
   } else {
     grid.innerHTML = t.slots.map((s) => {
       const booked = t.booked.includes(s.id);
@@ -273,8 +369,8 @@ function renderCard(el, t) {
     }).join("");
   }
 
-  const img = $("details img", el);
-  const det = $("details", el);
+  const img = $(".shot img", el);
+  const det = $(".shot", el);
   det.hidden = !t.has_shot;
   if (t.has_shot && img.dataset.poll !== String(t.last_poll)) {
     img.dataset.poll = String(t.last_poll);
@@ -293,9 +389,12 @@ function render(data) {
 
   const host = $("#targets");
   if (!cards.size) host.innerHTML = "";
-  if (!data.targets.length) host.innerHTML = `<div class="panel card empty">No targets in config.yaml yet.</div>`;
+  for (const [name, card] of cards) {
+    if (!data.targets.some((t) => t.name === name)) { card.remove(); cards.delete(name); }
+  }
+  if (!data.targets.length) host.innerHTML = `<div class="panel card empty">Nothing to watch yet. Paste a link above.</div>`;
   for (const t of data.targets) {
-    if (!cards.has(t.name)) { const c = makeCard(t); cards.set(t.name, c); host.append(c); }
+    if (!cards.has(t.name)) { const c = makeCard(t); cards.set(t.name, c); host.prepend(c); }  // newest on top
     renderCard(cards.get(t.name), t);
   }
 
@@ -313,14 +412,22 @@ async function refresh() {
 const dlg = $("#settings"), form = $("#settings-form");
 let editing = null;
 function syncWarning() {
-  $("#live-warning").hidden = !(form.on_open.value === "book" && !form.dry_run.checked);
+  const isPage = latest.targets.find((x) => x.name === editing).watch.kind !== "slots";
+  for (const el of form.querySelectorAll(".page-only")) el.hidden = !isPage;
+  for (const el of form.querySelectorAll(".slots-only")) el.hidden = isPage;
+  const needsWords = isPage && form.watch.value !== "change";
+  $("#edit-words").hidden = !needsWords;
+  form.words.required = needsWords;
+  $("#live-warning").hidden = isPage || !(form.on_open.value === "book" && !form.dry_run.checked);
   form.dry_run.disabled = form.max_bookings.disabled = form.on_open.value !== "book";
 }
 form.addEventListener("change", syncWarning);
 function openSettings(name) {
   const t = latest.targets.find((x) => x.name === name);
   editing = name;
-  $("#settings-title").textContent = `Settings · ${name}`;
+  $("#settings-title").textContent = `Settings · ${t.title}`;
+  if (t.watch.kind !== "slots") form.watch.value = t.watch.kind;
+  form.words.value = t.watch.text;
   const s = t.settings;
   form.url.value = s.url; form.every_seconds.value = s.every_seconds; form.label_matches.value = s.label_matches;
   form.on_open.value = s.action; form.dry_run.checked = s.dry_run; form.max_bookings.value = s.max_bookings;
@@ -332,12 +439,43 @@ $("#save").onclick = async (e) => {
   if (!form.reportValidity()) return;
   e.preventDefault();
   const body = { url: form.url.value, every_seconds: Number(form.every_seconds.value), label_matches: form.label_matches.value,
-    action: form.on_open.value, dry_run: form.dry_run.checked, max_bookings: Number(form.max_bookings.value) };
+    action: form.on_open.value, dry_run: form.dry_run.checked, max_bookings: Number(form.max_bookings.value),
+    watch: form.watch.value, text: form.watch.value === "change" ? "" : form.words.value };
   const r = await post(`/api/targets/${encodeURIComponent(editing)}/settings`, body);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { $("#form-error").textContent = j.error || "Couldn't save."; return; }
   dlg.close(); refresh();
 };
+
+// ---- add a link ----
+const addForm = $("#add-form");
+function syncAdd() {
+  const kind = addForm.watch.value, needsWords = kind === "appears" || kind === "gone";
+  $("#add-words").hidden = !needsWords;
+  addForm.words.required = needsWords;
+  addForm.words.placeholder = kind === "gone" ? "Sold out" : "In stock";
+}
+addForm.watch.addEventListener("change", syncAdd);
+addForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const button = $("#add-button"), error = $("#add-error");
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const r = await post("/api/targets", { url: addForm.link.value, title: addForm.label.value, watch: addForm.watch.value,
+      text: addForm.words.required ? addForm.words.value : "", every_seconds: Number(addForm.every.value) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = j.error || "Couldn't add that link."; return; }
+    addForm.reset();
+    syncAdd();
+    await refresh();
+  } catch {
+    error.textContent = "Can't reach slotsniper. Is it still running?";
+  } finally {
+    button.disabled = false;
+  }
+};
+syncAdd();
 
 $("#test-alert").onclick = () => post("/api/test-alert").then(refresh);
 refresh();

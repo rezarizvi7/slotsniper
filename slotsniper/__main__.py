@@ -12,7 +12,8 @@ from playwright.async_api import async_playwright
 from .config import load
 from .dashboard import serve
 from .notify import Notifier
-from .watcher import TargetWatcher, make_vlm, open_context, select
+from .pagewatch import evaluate, read_text
+from .watcher import Browsers, TargetWatcher, make_vlm, select
 
 
 async def cmd_watch(args, once: bool = False, probe: bool = False) -> None:
@@ -21,19 +22,23 @@ async def cmd_watch(args, once: bool = False, probe: bool = False) -> None:
     vlm = make_vlm(cfg)
     logging.info("notify via: %s | vision fallback: %s", ", ".join(notifier.channels), "on" if vlm else "off")
     async with async_playwright() as pw:
+        browsers = Browsers(pw, cfg)
+
         async def one(target):
             if probe:  # read-only: never book, never touch saved state
                 target.action.kind = "notify"
-            ctx = await open_context(pw, cfg, target)
+            w = TargetWatcher(cfg, target, notifier, vlm)
+            if not probe:
+                return await w.run(browsers, once=once)
+            ctx = await browsers.open(target)
             try:
-                w = TargetWatcher(cfg, target, notifier, vlm)
-                if probe:
-                    page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-                    await page.goto(target.url, wait_until="domcontentloaded")
-                    for s in await w.extract(page):
-                        print(f"  {'OPEN ' if s.available else 'taken'}  {s.id:<24} {s.status}  [{s.source}]")
-                else:
-                    await w.run(ctx, once=once)
+                page = await ctx.new_page()
+                await w.open_page(page)
+                if target.watch.kind != "slots":
+                    print(f"  {evaluate(target.watch, [await read_text(page)], {}).detail}")
+                    return
+                for s in await w.extract(page):
+                    print(f"  {'OPEN ' if s.available else 'taken'}  {s.id:<24} {s.status}  [{s.source}]")
             finally:
                 await ctx.close()
         await asyncio.gather(*(one(t) for t in select(cfg, args.target)))
@@ -42,16 +47,18 @@ async def cmd_watch(args, once: bool = False, probe: bool = False) -> None:
 
 async def cmd_login(args) -> None:
     # A human does the login (SSO, Duo/2FA, whatever). We never see or store the password;
-    # the browser profile keeps the resulting cookies for the headless watcher.
+    # the resulting cookies are saved for the headless watcher.
     cfg = load(args.config)
     target = select(cfg, args.target)[0]
     async with async_playwright() as pw:
-        ctx = await open_context(pw, cfg, target, headless=False)
-        page = ctx.pages[0] if ctx.pages else await ctx.new_page()
+        browsers = Browsers(pw, cfg)
+        ctx = await browsers.open(target, visible=True)
+        page = await ctx.new_page()
         await page.goto(target.url)
-        await asyncio.to_thread(input, f"Log in to {target.name} in the browser window, then press Enter here... ")
-        await ctx.close()
-    print(f"Session saved to {cfg.browser.state_dir / 'profiles' / target.name}")
+        await asyncio.to_thread(input, f"Log in to {target.display} in the browser window, then press Enter here... ")
+        await browsers.save_login(ctx, target)
+        await browsers.close(ctx, target)
+    print(f"Login saved to {browsers.login_file(target)}")
 
 
 async def cmd_test_notify(args) -> None:

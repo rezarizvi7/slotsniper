@@ -8,17 +8,21 @@ import asyncio
 import logging
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 from aiohttp import web
-from playwright.async_api import BrowserContext, Playwright, async_playwright
+from playwright.async_api import BrowserContext, async_playwright
+from pydantic import ValidationError
 
-from .config import Config, TargetCfg, load
+from .config import Config, PollCfg, TargetCfg, WatchCfg, load
+from .extract import slug
 from .notify import Notifier
-from .watcher import TargetWatcher, make_vlm, open_context
+from .watcher import Browsers, TargetWatcher, make_vlm
 
 log = logging.getLogger("slotsniper.dashboard")
 PAGE = Path(__file__).parent / "web" / "index.html"
+MIN_ADDED = 30  # seconds between checks, at least, for links added from the dashboard
 
 
 class Dashboard:
@@ -27,13 +31,12 @@ class Dashboard:
         self.cfg: Config = load(config_path)
         self.notifier = Notifier(self.cfg.notify)
         self.vlm = make_vlm(self.cfg)
-        self.pw: Playwright | None = None
+        self.browsers: Browsers | None = None
         self.watchers: dict[str, TargetWatcher] = {}  # kept after stop so the last results stay visible
         self.tasks: dict[str, asyncio.Task] = {}
-        self.starting: set[str] = set()
-        self.start_errors: dict[str, str] = {}
         self.login_windows: dict[str, BrowserContext] = {}
         self.resume_after_login: set[str] = set()
+        self.login_watchers: set[asyncio.Task] = set()  # keeps the tasks from being garbage collected
 
     def target(self, name: str) -> TargetCfg:
         for t in self.cfg.targets:
@@ -44,58 +47,90 @@ class Dashboard:
     # ---- lifecycle -------------------------------------------------------
 
     async def start(self, name: str) -> None:
-        if name in self.tasks or name in self.starting or name in self.login_windows:
+        if name in self.tasks or name in self.login_windows:
             return
-        t = self.target(name)
-        self.starting.add(name)
-        self.start_errors.pop(name, None)
-        try:
-            ctx = await open_context(self.pw, self.cfg, t)
-        except Exception as e:
-            self.start_errors[name] = f"browser failed to start: {str(e).splitlines()[0]}"
-            return
-        finally:
-            self.starting.discard(name)
-        w = TargetWatcher(self.cfg, t, self.notifier, self.vlm)
+        w = TargetWatcher(self.cfg, self.target(name), self.notifier, self.vlm)
         self.watchers[name] = w
-        self.tasks[name] = asyncio.create_task(self._run(name, w, ctx))
-
-    async def _run(self, name: str, w: TargetWatcher, ctx: BrowserContext) -> None:
-        try:
-            await w.run(ctx)
-        finally:
-            self.tasks.pop(name, None)
-            await ctx.close()
+        self.tasks[name] = asyncio.create_task(w.run(self.browsers))
 
     async def stop(self, name: str) -> None:
         task = self.tasks.get(name)
         if task:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            if self.tasks.get(name) is task:
+                del self.tasks[name]
 
     async def open_login(self, name: str) -> None:
-        # A visible browser on the same profile the watcher uses: the human signs in
-        # (SSO, Duo, whatever) and the cookies stay in the profile for headless polling.
+        # A visible browser for the human to sign in with (SSO, Duo, whatever). Only the
+        # resulting cookies are kept, and the watcher picks them up when it restarts.
         if name in self.login_windows:
             return
-        was_running = name in self.tasks
-        await self.stop(name)  # a profile can only be open in one browser at a time
         t = self.target(name)
-        ctx = await open_context(self.pw, self.cfg, t, headless=False)
-        page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-        await page.goto(t.url)
+        was_running = name in self.tasks
+        await self.stop(name)  # so it can't save its old cookies over the new ones
+        try:
+            ctx = await self.browsers.open(t, visible=True)
+        except Exception:
+            if was_running:
+                await self.start(name)
+            raise
         self.login_windows[name] = ctx
-        ctx.on("close", lambda _: self.login_windows.pop(name, None))
         if was_running:
             self.resume_after_login.add(name)
+        page = await ctx.new_page()
+        task = asyncio.create_task(self._watch_login(name, ctx))
+        self.login_watchers.add(task)
+        task.add_done_callback(self.login_watchers.discard)
+        try:
+            await page.goto(t.url)
+        except Exception as e:  # leave the window open; they can retry from its address bar
+            log.warning("[%s] login page didn't load: %s", name, e)
+
+    async def _watch_login(self, name: str, ctx: BrowserContext) -> None:
+        # Save as they go, so closing the window works as well as clicking "I'm logged in".
+        try:
+            while ctx.pages and self.login_windows.get(name) is ctx:
+                await self.browsers.save_login(ctx, self.target(name), cookies_only=True)
+                await asyncio.sleep(1)
+        except Exception as e:
+            log.debug("login window for %s closed: %s", name, e)
+        if self.login_windows.get(name) is ctx:
+            await self.finish_login(name)
 
     async def finish_login(self, name: str) -> None:
         ctx = self.login_windows.pop(name, None)
         if ctx:
-            await ctx.close()
+            await self.browsers.close(ctx, self.target(name))
         if name in self.resume_after_login:
             self.resume_after_login.discard(name)
             await self.start(name)
+
+    def add(self, s: dict) -> str:
+        url = clean_url(s.get("url"))
+        title = str(s.get("title") or "").strip() or (urlsplit(url).hostname or url).removeprefix("www.")
+        base, taken, n = slug(title)[:40], {t.name for t in self.cfg.targets}, 1
+        name = base
+        while name in taken:
+            n += 1
+            name = f"{base}-{n}"
+        poll = PollCfg(every_seconds=max(float(s.get("every_seconds") or 60), MIN_ADDED), min_seconds=MIN_ADDED)
+        watch = WatchCfg(kind=s.get("watch") or "change", text=str(s.get("text") or "").strip())
+        self.cfg.targets.append(TargetCfg(name=name, title=title, url=url, poll=poll, watch=watch))
+        self.save_config()
+        return name
+
+    async def remove(self, name: str) -> None:
+        t = self.target(name)
+        self.resume_after_login.discard(name)
+        await self.finish_login(name)
+        await self.stop(name)
+        self.cfg.targets = [x for x in self.cfg.targets if x.name != name]
+        self.save_config()
+        self.watchers.pop(name, None)
+        # Forget its login and what it saw, so adding the same link again starts fresh.
+        self.browsers.login_file(t).unlink(missing_ok=True)
+        (self.cfg.browser.state_dir / f"{name}.json").unlink(missing_ok=True)
 
     # ---- views -----------------------------------------------------------
 
@@ -104,10 +139,6 @@ class Dashboard:
         running = t.name in self.tasks
         if t.name in self.login_windows:
             status = "logging in"
-        elif t.name in self.starting:
-            status = "starting"
-        elif t.name in self.start_errors:
-            status = "error"
         elif not running:
             status = "stopped"
         elif w and w.session_expired:
@@ -120,10 +151,15 @@ class Dashboard:
             status = "watching"
         return {
             "name": t.name,
+            "title": t.display,
             "url": t.url,
+            "watch": t.watch.model_dump(),
+            "result": {"met": w.page_result.met, "detail": w.page_result.detail} if w and w.page_result else None,
+            "activity": list(reversed(w.activity)) if w else [],
+            "next_poll": w.next_poll if w and running else None,
             "status": status,
             "running": running,
-            "error": self.start_errors.get(t.name) or (w.last_error if w else None),
+            "error": w.last_error if w and running else None,
             "last_poll": w.last_poll if w else None,
             "has_shot": bool(w and w.last_shot),
             "booked": w.state.booked if w else [],
@@ -150,7 +186,9 @@ class Dashboard:
     def save_settings(self, name: str, s: dict) -> None:
         t = self.target(name)
         updated = t.model_copy(deep=True)
-        updated.url = str(s.get("url") or t.url).strip()
+        updated.url = clean_url(s.get("url") or t.url)
+        if t.watch.kind != "slots":
+            updated.watch = WatchCfg(kind=s.get("watch") or t.watch.kind, text=str(s.get("text") or "").strip())
         updated.poll.every_seconds = max(float(s.get("every_seconds") or t.poll.every_seconds), t.poll.min_seconds)
         updated.label_matches = (s.get("label_matches") or "").strip() or None
         updated.action.kind = "book" if s.get("action") == "book" else "notify"
@@ -158,8 +196,23 @@ class Dashboard:
         updated.action.max_bookings = max(1, int(s.get("max_bookings") or 1))
         TargetCfg.model_validate(updated.model_dump())  # reject anything the schema wouldn't load
         self.cfg.targets = [updated if x.name == name else x for x in self.cfg.targets]
+        self.save_config()
+
+    def save_config(self) -> None:
         data = self.cfg.model_dump(mode="json", exclude_defaults=True)
         self.config_path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def clean_url(value) -> str:
+    url = str(value or "").strip()
+    return url if "://" in url else f"https://{url}"
+
+
+def friendly(e: Exception) -> str:
+    # Pydantic's own message is for programmers; show just the part we wrote.
+    if isinstance(e, ValidationError):
+        return e.errors()[0]["msg"].removeprefix("Value error, ")
+    return str(e)
 
 
 def build_app(d: Dashboard) -> web.Application:
@@ -172,6 +225,20 @@ def build_app(d: Dashboard) -> web.Application:
     @routes.get("/api/status")
     async def status(_):
         return web.json_response(d.status())
+
+    @routes.post("/api/targets")
+    async def add(req):
+        try:
+            name = d.add(await req.json())
+        except (ValueError, TypeError) as e:
+            return web.json_response({"ok": False, "error": friendly(e)}, status=400)
+        await d.start(name)
+        return web.json_response({"ok": True, "name": name})
+
+    @routes.post("/api/targets/{name}/remove")
+    async def remove(req):
+        await d.remove(req.match_info["name"])
+        return web.json_response({"ok": True})
 
     @routes.post("/api/targets/{name}/start")
     async def start(req):
@@ -209,7 +276,7 @@ def build_app(d: Dashboard) -> web.Application:
         try:
             d.save_settings(name, await req.json())
         except (ValueError, TypeError) as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=400)
+            return web.json_response({"ok": False, "error": friendly(e)}, status=400)
         if name in d.tasks:  # restart so the new settings take effect
             await d.stop(name)
             await d.start(name)
@@ -242,7 +309,7 @@ def build_app(d: Dashboard) -> web.Application:
 async def serve(config_path: Path, port: int, open_browser: bool, start_all: bool) -> None:
     d = Dashboard(config_path)
     async with async_playwright() as pw:
-        d.pw = pw
+        d.browsers = Browsers(pw, d.cfg)
         runner = web.AppRunner(build_app(d), access_log=None)  # the UI polls every 1.5s; don't spam the console
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", port).start()
